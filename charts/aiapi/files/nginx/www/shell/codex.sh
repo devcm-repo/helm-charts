@@ -98,7 +98,7 @@ write_config_toml() {
     '' \
     '' \
     features \
-    'remote_compaction_v2 = true\nmulti_agent_v2 = true\ncode_mode_only_strict_3p_tools = true' > "$MERGED_TMP"
+    'remote_compaction_v2 = true\nmulti_agent_v2 = true\ncode_mode_only_strict_3p_tools = true\ninstant_interrupt = false\ndefer_mailbox_preemption = true' > "$MERGED_TMP"
 
   {
     printf 'model = "%s"\n' "$model_value"

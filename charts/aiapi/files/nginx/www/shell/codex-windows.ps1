@@ -116,7 +116,9 @@ $filteredLines = @(Merge-AiapiTomlTable `
   -ManagedLines @(
     "remote_compaction_v2 = true",
     "multi_agent_v2 = true",
-    "code_mode_only_strict_3p_tools = true"
+    "code_mode_only_strict_3p_tools = true",
+    "instant_interrupt = false",
+    "defer_mailbox_preemption = true"
   ))
 $configLines = @(
   "model = `"$(Escape-AiapiTomlString $Model)`"",
