@@ -121,7 +121,7 @@ function Save-AiapiApiKey {
   param([string]$ApiKey, [string]$BaseUrl)
 
   $cacheDir = Join-Path $HOME ".aiapi"
-  New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+  $directory = [System.IO.Directory]::CreateDirectory($cacheDir)
   $acl = New-Object System.Security.AccessControl.DirectorySecurity
   $acl.SetAccessRuleProtection($true, $false)
   $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
@@ -129,7 +129,13 @@ function Save-AiapiApiKey {
     $identity, "FullControl", "ContainerInherit, ObjectInherit", "None", "Allow"
   )
   $acl.AddAccessRule($rule)
-  Set-Acl -LiteralPath $cacheDir -AclObject $acl
+
+  # 只写入已修改的访问规则，避免 Set-Acl 在重复安装时请求审计权限。
+  if ($PSVersionTable.PSEdition -eq "Core") {
+    [System.IO.FileSystemAclExtensions]::SetAccessControl($directory, $acl)
+  } else {
+    $directory.SetAccessControl($acl)
+  }
 
   $cacheFile = Join-Path $cacheDir "credentials"
   $cacheTemp = Join-Path $cacheDir ("credentials.tmp." + [Guid]::NewGuid().ToString("N"))
