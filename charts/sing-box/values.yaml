@@ -10,6 +10,10 @@ replicaCount: 1
 configSecretName: sing-box-config
 port: 54321
 
+# kubernetes.io/hostname -> direct, socks5://[user:password@]host:port,
+# or http://[user:password@]host:port. Supply private URLs via Secret values.
+egress: {}
+
 service:
   type: ClusterIP
   internalTrafficPolicy: Cluster

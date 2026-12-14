@@ -1,28 +1,71 @@
 {{- if not (has .Values.kind (list "Deployment" "DaemonSet")) }}
 {{- fail "kind must be Deployment or DaemonSet" }}
 {{- end }}
+{{- $nodes := include "sing-box.egressNodes" . | fromJsonArray }}
+{{- $base := printf "%s-%s" .Release.Name .Chart.Name }}
+{{- range $node := prepend $nodes "" }}
+{{- $name := $base }}
+{{- $selector := deepCopy ($.Values.nodeSelector | default dict) }}
+{{- $affinity := deepCopy ($.Values.affinity | default dict) }}
+{{- $config := "" }}
+{{- if $node }}
+  {{- if ne (get $selector "kubernetes.io/hostname" | default $node) $node }}
+    {{- fail "egress node conflicts with nodeSelector.kubernetes.io/hostname" }}
+  {{- end }}
+  {{- $_ := set $selector "kubernetes.io/hostname" $node }}
+  {{- $name = printf "%s-%s" $base $node }}
+  {{- if gt (len $name) 63 }}{{ $name = printf "%s-%s" (trunc 46 $base) (sha256sum $name | trunc 16) }}{{ end }}
+  {{- $config = include "sing-box.egressConfig" (dict "node" $node "url" (index $.Values.egress $node)) }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name | quote }}
+type: Opaque
+data:
+  00-egress.json: {{ $config | b64enc | quote }}
+{{- else if $nodes }}
+  {{- /* Required selector terms are ORed. Exclude proxy nodes from every direct term. */}}
+  {{- $exists := dict "key" "kubernetes.io/hostname" "operator" "Exists" }}
+  {{- $exclude := dict "key" "kubernetes.io/hostname" "operator" "NotIn" "values" $nodes }}
+  {{- $terms := dig "nodeAffinity" "requiredDuringSchedulingIgnoredDuringExecution" "nodeSelectorTerms" (list (dict)) $affinity }}
+  {{- range $term := $terms }}
+    {{- $_ := set $term "matchExpressions" (concat ($term.matchExpressions | default list) (list $exists $exclude)) }}
+  {{- end }}
+  {{- $_ := mergeOverwrite $affinity (dict "nodeAffinity" (dict "requiredDuringSchedulingIgnoredDuringExecution" (dict "nodeSelectorTerms" $terms))) }}
+{{- end }}
+{{- with $ }}
+---
 apiVersion: apps/v1
 kind: {{ .Values.kind }}
 metadata:
-  name: "{{ .Release.Name }}-{{ .Chart.Name }}"
+  name: {{ $name | quote }}
 spec:
   {{- if eq .Values.kind "Deployment" }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   selector:
     matchLabels:
-      app: "{{ .Release.Name }}-{{ .Chart.Name }}"
+      app: {{ $name | quote }}
   template:
     metadata:
+      {{- if $node }}
+      annotations:
+        checksum/egress: {{ $config | sha256sum | quote }}
+      {{- end }}
       labels:
-        app: "{{ .Release.Name }}-{{ .Chart.Name }}"
+        app: {{ $name | quote }}
+        {{- if $nodes }}
+        app.kubernetes.io/name: {{ .Chart.Name | quote }}
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        {{- end }}
     spec:
       automountServiceAccountToken: false
-      {{- with .Values.nodeSelector }}
+      {{- with $selector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.affinity }}
+      {{- with $affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -34,7 +77,12 @@ spec:
         - name: sing-box
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if $node }}
+          {{- /* sing-box sorts config paths and keeps the first scalar value, including route.final. */}}
+          args: ["run", "-c", "/etc/sing-box/00-egress.json", "-c", "/etc/sing-box/config.json"]
+          {{- else }}
           args: ["run", "-c", "/etc/sing-box/config.json"]
+          {{- end }}
           ports:
             - name: proxy
               containerPort: {{ .Values.port }}
@@ -65,13 +113,30 @@ spec:
             {{- end }}
       volumes:
         - name: config
+          {{- if $node }}
+          projected:
+            sources:
+              - secret:
+                  name: {{ $name | quote }}
+                  items:
+                    - key: 00-egress.json
+                      path: 00-egress.json
+              - secret:
+                  name: {{ required "configSecretName is required" .Values.configSecretName | quote }}
+                  items:
+                    - key: config.json
+                      path: config.json
+          {{- else }}
           secret:
             secretName: {{ required "configSecretName is required" .Values.configSecretName | quote }}
             items:
               - key: config.json
                 path: config.json
+          {{- end }}
         {{- if .Values.hysteria2.enabled }}
         - name: tls
           secret:
             secretName: {{ required "hysteria2.tlsSecretName is required when Hysteria2 is enabled" .Values.hysteria2.tlsSecretName | quote }}
         {{- end }}
+{{- end }}
+{{- end }}

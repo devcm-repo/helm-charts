@@ -6,7 +6,12 @@ spec:
   type: {{ .Values.service.type }}
   internalTrafficPolicy: {{ .Values.service.internalTrafficPolicy }}
   selector:
+    {{- if (include "sing-box.egressNodes" . | fromJsonArray) }}
+    app.kubernetes.io/name: {{ .Chart.Name | quote }}
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    {{- else }}
     app: "{{ .Release.Name }}-{{ .Chart.Name }}"
+    {{- end }}
   ports:
     - name: proxy
       port: {{ .Values.port }}

@@ -46,6 +46,24 @@ For a 1280-byte Pod MTU, set `initial_packet_size: 1200` in the Hysteria2 inboun
 
 For a separate cert-manager certificate, add `cert-manager.io/cluster-issuer: dnspod` to annotations and set `ingress.tls[].secretName` in the same namespace. With `kind: Deployment`, use `replicaCount` to scale and anti-affinity to guarantee separate nodes. Interrupted connections require client reconnection.
 
+## Per-node TCP egress
+
+Use the node-local DaemonSet settings above. Supply one private values file through your secret manager or Flux `valuesFrom`. The keys are exact `kubernetes.io/hostname` label values. The example addresses are reserved for documentation.
+
+```yaml
+egress:
+  node-a: "socks5://user:pass%40word@192.0.2.1:1080"
+  node-b: "http://192.0.2.2:3128"
+  node-c: direct
+```
+
+- Omitted nodes and `direct` use the original server config. An empty map leaves the original workload and Service unchanged. An entry never enables a node excluded by the global selector or affinity.
+- Use `socks5://` or HTTP CONNECT via `http://`, an explicit port, optional `user:password@` and no path except an optional trailing slash. Percent-encode special characters in each credential. Keep real URLs out of Git, command arguments and logs. Protect both the source Secret and Helm release history.
+- Each proxied node gets a dedicated DaemonSet and a generated Secret containing only that node's outbound configuration. Credential changes roll that workload. Changing the set of proxied nodes can also roll the original DaemonSet. Allow clients to reconnect during host port handoff.
+- The `00-egress.json` overlay sets `route.final` to `node-egress` and rejects forwarded UDP. Hysteria2 can still carry TCP. The base config retains its DNS, inbounds and other route rules. Reserve the `node-egress` tag and avoid earlier rules that explicitly route requests to a different outbound. Proxy failures do not trigger a direct fallback.
+
+Run `ruby tests/sing-box-egress.rb` from the repository root to test Helm rendering with synthetic credentials.
+
 ## Helm Chart Values
 
 | Key | Description | Default |
@@ -56,6 +74,7 @@ For a separate cert-manager certificate, add `cert-manager.io/cluster-issuer: dn
 | `kind` | Workload type: `Deployment` or `DaemonSet`. | `Deployment` |
 | `replicaCount` | Number of replicas; only used with `kind: Deployment`. | `1` |
 | `configSecretName` | Existing Secret containing `config.json`. | `sing-box-config` |
+| `egress` | Hostname to TCP proxy URL or `direct`. Requires a DaemonSet, Local Service and service-upstream for Ingress. | `{}` |
 | `port` | Proxy port; must match the sing-box listener. | `54321` |
 | `service.type` | Kubernetes Service type. | `ClusterIP` |
 | `service.internalTrafficPolicy` | `Cluster` for all backends, or `Local` for node-local backends. | `Cluster` |
