@@ -47,6 +47,14 @@
   {{- $_ := set $out "username" $user -}}
   {{- $_ := set $out "password" $pass -}}
 {{- end -}}
-{{- $rejectUDP := dict "network" "udp" "action" "reject" -}}
-{{- dict "outbounds" (list $out) "route" (dict "final" $out.tag "rules" (list $rejectUDP)) | mustToJson -}}
+{{- $rules := list (dict "network" "udp" "action" "reject") -}}
+{{- $config := dict "outbounds" (list $out) -}}
+{{- if not (kindIs "bool" .ipv4Only) }}{{ fail "egressIPv4Only must be a boolean" }}{{ end -}}
+{{- if .ipv4Only -}}
+  {{- /* The base resolve rule inherits this strategy. IPv6 literals bypass DNS. */}}
+  {{- $_ := set $config "dns" (dict "strategy" "ipv4_only") -}}
+  {{- $rules = append $rules (dict "ip_version" 6 "action" "reject") -}}
+{{- end -}}
+{{- $_ := set $config "route" (dict "final" $out.tag "rules" $rules) -}}
+{{- $config | mustToJson -}}
 {{- end -}}

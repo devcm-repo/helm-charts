@@ -61,6 +61,7 @@ egress:
 - Use `socks5://` or HTTP CONNECT via `http://`, an explicit port, optional `user:password@` and no path except an optional trailing slash. Percent-encode special characters in each credential. Keep real URLs out of Git, command arguments and logs. Protect both the source Secret and Helm release history.
 - Each proxied node gets a dedicated DaemonSet and a generated Secret containing only that node's outbound configuration. Credential changes roll that workload. Changing the set of proxied nodes can also roll the original DaemonSet. Allow clients to reconnect during host port handoff.
 - The `00-egress.json` overlay sets `route.final` to `node-egress` and rejects forwarded UDP. Hysteria2 can still carry TCP. The base config retains its DNS, inbounds and other route rules. Reserve the `node-egress` tag and avoid earlier rules that explicitly route requests to a different outbound. Proxy failures do not trigger a direct fallback.
+- Set `egressIPv4Only: true` for IPv4-only proxy providers. This sets `dns.strategy` to `ipv4_only` for proxied nodes and rejects IPv6 literals. Keep an `{"action":"resolve"}` rule without a strategy override in the base config so sing-box resolves destinations before forwarding. Direct nodes keep their original DNS settings.
 
 Run `ruby tests/sing-box-egress.rb` from the repository root to test Helm rendering with synthetic credentials.
 
@@ -75,6 +76,7 @@ Run `ruby tests/sing-box-egress.rb` from the repository root to test Helm render
 | `replicaCount` | Number of replicas; only used with `kind: Deployment`. | `1` |
 | `configSecretName` | Existing Secret containing `config.json`. | `sing-box-config` |
 | `egress` | Hostname to TCP proxy URL or `direct`. Requires a DaemonSet, Local Service and service-upstream for Ingress. | `{}` |
+| `egressIPv4Only` | Restrict destination resolution on all URL-configured nodes to IPv4 and reject IPv6 literals. | `false` |
 | `port` | Proxy port; must match the sing-box listener. | `54321` |
 | `service.type` | Kubernetes Service type. | `ClusterIP` |
 | `service.internalTrafficPolicy` | `Cluster` for all backends, or `Local` for node-local backends. | `Cluster` |

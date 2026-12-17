@@ -71,6 +71,7 @@ class SingBoxEgressTest < Minitest::Test
       assert_equal 1, config["outbounds"].size
       configs[node] = config["outbounds"].first
       assert_equal configs[node]["tag"], config.dig("route", "final")
+      refute config.key?("dns")
       assert_equal [{ "network" => "udp", "action" => "reject" }], config.dig("route", "rules")
     end
     assert_equal ["socks", "5", "tcp", "one@test", "p:a/b+%#@", "192.0.2.1", 1080],
@@ -80,6 +81,34 @@ class SingBoxEgressTest < Minitest::Test
     assert_equal "2001:db8::1", configs["sg"]["server"]
     refute configs["sg"].key?("username")
     refute configs["sg"].key?("password")
+  end
+
+  def test_ipv4_only_affects_only_proxy_destinations
+    values = LOCAL.merge(egress: { uk: SOCKS, jp: HTTP, hk: "direct" })
+    before = render(values)
+    after = render(values.merge(egressIPv4Only: true))
+    assert_equal before["Service"], after["Service"]
+    assert_equal before["Ingress"], after["Ingress"]
+    assert_equal 2, after["Secret"].size
+    after["Secret"].each do |secret|
+      config = JSON.parse(Base64.strict_decode64(secret.dig("data", "00-egress.json")))
+      assert_equal({ "strategy" => "ipv4_only" }, config["dns"])
+      assert_equal [{ "network" => "udp", "action" => "reject" },
+                    { "ip_version" => 6, "action" => "reject" }], config.dig("route", "rules")
+      out = config["outbounds"].first
+      assert_equal "tcp", out["network"] if out["type"] == "socks"
+    end
+    after["DaemonSet"].each do |ds|
+      old = before["DaemonSet"].find { |r| r["metadata"] == ds["metadata"] }
+      if ds.dig("metadata", "name") == "proxy-sing-box"
+        assert_equal old, ds
+      else
+        assert_equal old.dig("spec", "template", "spec"), ds.dig("spec", "template", "spec")
+        refute_equal old.dig("spec", "template", "metadata", "annotations", "checksum/egress"),
+                     ds.dig("spec", "template", "metadata", "annotations", "checksum/egress")
+      end
+    end
+    assert_equal render(LOCAL), render(LOCAL.merge(egressIPv4Only: true))
   end
 
   def test_rotation_only_changes_the_target_pod

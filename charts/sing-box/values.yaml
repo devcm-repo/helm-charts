@@ -13,6 +13,8 @@ port: 54321
 # kubernetes.io/hostname -> direct, socks5://[user:password@]host:port,
 # or http://[user:password@]host:port. Supply private URLs via Secret values.
 egress: {}
+# Limit proxied destinations to IPv4. Direct nodes keep the base DNS settings.
+egressIPv4Only: false
 
 service:
   type: ClusterIP

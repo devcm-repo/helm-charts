@@ -15,7 +15,7 @@
   {{- $_ := set $selector "kubernetes.io/hostname" $node }}
   {{- $name = printf "%s-%s" $base $node }}
   {{- if gt (len $name) 63 }}{{ $name = printf "%s-%s" (trunc 46 $base) (sha256sum $name | trunc 16) }}{{ end }}
-  {{- $config = include "sing-box.egressConfig" (dict "node" $node "url" (index $.Values.egress $node)) }}
+  {{- $config = include "sing-box.egressConfig" (dict "node" $node "url" (index $.Values.egress $node) "ipv4Only" $.Values.egressIPv4Only) }}
 ---
 apiVersion: v1
 kind: Secret
