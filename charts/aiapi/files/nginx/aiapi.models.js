@@ -10,6 +10,12 @@ const DIRECT_COMPAT_PROFILE = {
 };
 const CONTEXT_WINDOW_RULES = [
   { pattern: /^gpt-.+-(sol|luna|terra)$/, context_window: 512 * 1024 },
+  {
+    pattern: /^(deepseek-|qwen)/,
+    context_window: 1000 * 1000,
+    max_context_window: 1000 * 1000,
+    auto_compact_token_limit: 800 * 1000,
+  },
 ];
 
 function send(r, status, body) {
@@ -277,7 +283,15 @@ export function buildModels(source, cpaCatalog, cpaRoutes = {}) {
     );
     const slug = model.slug.toLowerCase().split("/").pop();
     const contextRule = CONTEXT_WINDOW_RULES.find(rule => rule.pattern.test(slug));
-    if (contextRule) model.context_window = contextRule.context_window;
+    if (contextRule) {
+      model.context_window = contextRule.context_window;
+      if (contextRule.max_context_window) {
+        model.max_context_window = contextRule.max_context_window;
+      }
+      if (contextRule.auto_compact_token_limit !== undefined) {
+        model.auto_compact_token_limit = contextRule.auto_compact_token_limit;
+      }
+    }
     if (model.visibility === "list") model.supported_in_api = true;
 
     models.push(model);
