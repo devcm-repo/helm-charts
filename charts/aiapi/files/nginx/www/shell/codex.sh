@@ -118,7 +118,7 @@ write_config_toml() {
     printf 'base_url = "%s"\n' "$base_url_value"
     printf 'wire_api = "%s"\n' "$wire_api_value"
     printf 'requires_openai_auth = true\n'
-    printf 'supports_websockets = true\n'
+    printf 'supports_websockets = false\n'
     printf 'supports_standalone_web_search = true\n'
     printf 'experimental_bearer_token = "%s"\n' "$api_key_value"
   } > "$CONFIG_TMP"

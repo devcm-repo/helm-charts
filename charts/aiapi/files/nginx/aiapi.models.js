@@ -14,7 +14,8 @@ const CONTEXT_WINDOW_RULES = [
     pattern: /^(deepseek-|qwen)/,
     context_window: 1000 * 1000,
     max_context_window: 1000 * 1000,
-    auto_compact_token_limit: 800 * 1000,
+    auto_compact_token_limit: 250 * 1000,
+    default_reasoning_level: "low",
   },
 ];
 
@@ -290,6 +291,9 @@ export function buildModels(source, cpaCatalog, cpaRoutes = {}) {
       }
       if (contextRule.auto_compact_token_limit !== undefined) {
         model.auto_compact_token_limit = contextRule.auto_compact_token_limit;
+      }
+      if (contextRule.default_reasoning_level) {
+        model.default_reasoning_level = contextRule.default_reasoning_level;
       }
     }
     if (model.visibility === "list") model.supported_in_api = true;

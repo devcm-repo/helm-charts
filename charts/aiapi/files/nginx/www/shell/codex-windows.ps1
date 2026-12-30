@@ -150,7 +150,7 @@ $configLines += @(
   "base_url = `"$(Escape-AiapiTomlString $ApiBaseUrl)`"",
   "wire_api = `"$(Escape-AiapiTomlString $WireApi)`"",
   "requires_openai_auth = true",
-  "supports_websockets = true",
+  "supports_websockets = false",
   "supports_standalone_web_search = true",
   "experimental_bearer_token = `"$(Escape-AiapiTomlString $ApiKey)`""
 )
